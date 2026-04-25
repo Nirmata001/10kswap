@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { 
   ArrowDownUp, 
   Settings, 
@@ -17,14 +17,81 @@ import {
   X,
   CreditCard,
   Droplets,
-  Repeat
+  Repeat,
+  Loader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useAccount, useConnect, useDisconnect, useBalance, useReadContract, usePublicClient, useWriteContract, useWaitForTransactionReceipt } from 'wagmi';
+import { parseUnits, formatUnits } from 'viem';
+
+const erc20ABI = [{
+  name: 'balanceOf',
+  type: 'function',
+  stateMutability: 'view',
+  inputs: [{ name: 'account', type: 'address' }],
+  outputs: [{ name: '', type: 'uint256' }]
+}] as const;
+
+const erc20ApproveABI = [{
+  name: 'approve',
+  type: 'function',
+  stateMutability: 'nonpayable',
+  inputs: [
+    { name: 'spender', type: 'address' },
+    { name: 'amount', type: 'uint256' },
+  ],
+  outputs: [{ name: '', type: 'bool' }],
+}] as const;
+
+const swapRouterABI = [{
+  name: 'exactInputSingle',
+  type: 'function',
+  stateMutability: 'payable',
+  inputs: [{
+    name: 'params',
+    type: 'tuple',
+    components: [
+      { name: 'tokenIn', type: 'address' },
+      { name: 'tokenOut', type: 'address' },
+      { name: 'fee', type: 'uint24' },
+      { name: 'recipient', type: 'address' },
+      { name: 'amountIn', type: 'uint256' },
+      { name: 'amountOutMinimum', type: 'uint256' },
+      { name: 'sqrtPriceLimitX96', type: 'uint160' },
+    ],
+  }],
+  outputs: [{ name: 'amountOut', type: 'uint256' }],
+}] as const;
+
+const quoterABI = [{
+  name: 'quoteExactInputSingle',
+  type: 'function',
+  stateMutability: 'nonpayable',
+  inputs: [{ name: 'params', type: 'tuple', components: [
+    { name: 'tokenIn', type: 'address' },
+    { name: 'tokenOut', type: 'address' },
+    { name: 'amountIn', type: 'uint256' },
+    { name: 'fee', type: 'uint24' },
+    { name: 'sqrtPriceLimitX96', type: 'uint160' },
+  ]}],
+  outputs: [
+    { name: 'amountOut', type: 'uint256' },
+    { name: 'sqrtPriceX96After', type: 'uint160' },
+    { name: 'initializedTicksCrossed', type: 'uint32' },
+    { name: 'gasEstimate', type: 'uint256' },
+  ]
+}] as const;
+
+const QUOTER_ADDRESS = '0x661e93cca42afacb172121ef892830ca3b70f08d';
+const SWAP_ROUTER_ADDRESS = '0xfe31f71c1b106eac32f1a19239c9a9a72ddfb900';
+const WMON_ADDRESS = '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A';
 
 // --- Types ---
 interface Token {
   symbol: string;
   name: string;
+  address: string;
+  decimals: number;
   icon: string;
   balance: string;
   color: string;
@@ -43,11 +110,13 @@ interface Pool {
 
 // --- Data ---
 const TOKENS: Token[] = [
-  { symbol: 'ETH', name: 'Ethereum', icon: '💎', balance: '1.24', color: 'bg-blue-500' },
-  { symbol: 'USDC', name: 'USD Coin', icon: '💵', balance: '420.69', color: 'bg-cyan-500' },
-  { symbol: 'WBTC', name: 'Wrapped Bitcoin', icon: '₿', balance: '0.045', color: 'bg-orange-500' },
-  { symbol: 'LINK', name: 'Chainlink', icon: '🔗', balance: '120.0', color: 'bg-indigo-500' },
-  { symbol: '10k', name: '10kSWAP', icon: '⚡', balance: '10000.0', color: 'bg-lime-400' },
+  { symbol: 'MON', name: 'Monad', address: 'NATIVE', decimals: 18, icon: '🟣', balance: '0', color: 'bg-purple-500' },
+  { symbol: 'WMON', name: 'Wrapped MON', address: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A', decimals: 18, icon: '🟣', balance: '0', color: 'bg-purple-400' },
+  { symbol: 'USDC', name: 'USD Coin', address: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603', decimals: 6, icon: '💵', balance: '0', color: 'bg-cyan-500' },
+  { symbol: 'USDT', name: 'Tether', address: '0xe7cd86e13AC4309349F30B3435a9d337750fC82D', decimals: 6, icon: '💚', balance: '0', color: 'bg-green-500' },
+  { symbol: 'WETH', name: 'Wrapped Ether', address: '0xEE8c0E9f1BFFb4Eb878d8f15f368A02a35481242', decimals: 18, icon: '💎', balance: '0', color: 'bg-blue-500' },
+  { symbol: 'WBTC', name: 'Wrapped Bitcoin', address: '0x0555E30da8f98308EdB960aa94C0Db47230d2B9c', decimals: 8, icon: '₿', balance: '0', color: 'bg-orange-500' },
+  { symbol: 'SOL', name: 'Solana', address: '0xea17E5a9efEBf1477dB45082d67010E2245217f1', decimals: 9, icon: '◎', balance: '0', color: 'bg-violet-500' },
 ];
 
 const POOLS: Pool[] = [
@@ -86,12 +155,30 @@ const POOLS: Pool[] = [
 
 function Navbar({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: (tab: string) => void }) {
   const [scrolled, setScrolled] = useState(false);
+  const [showConnectors, setShowConnectors] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const { address, isConnected } = useAccount();
+  const { connect, connectors } = useConnect();
+  const { disconnect } = useDisconnect();
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setShowConnectors(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const shortenedAddress = address ? `${address.slice(0, 6)}...${address.slice(-4)}` : '';
 
   return (
     <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'bg-white/40 backdrop-blur-xl py-3' : 'bg-transparent py-6'}`}>
@@ -118,10 +205,57 @@ function Navbar({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: 
           ))}
         </div>
 
-        <button className="flex items-center gap-2 bg-orange-500 text-slate-900 border-4 border-slate-900 px-6 py-2.5 rounded-2xl font-black shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all group overflow-hidden relative shrink-0">
-          <div className="w-2 h-2 bg-emerald-400 border border-slate-900 rounded-full animate-pulse mr-1"></div>
-          0x7a...d2f
-        </button>
+        <div className="relative" ref={dropdownRef}>
+          {isConnected ? (
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 bg-orange-500 text-slate-900 border-4 border-slate-900 px-6 py-2.5 rounded-2xl font-black shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] group overflow-hidden relative shrink-0">
+                <div className="w-2 h-2 bg-emerald-400 border border-slate-900 rounded-full animate-pulse mr-1"></div>
+                {shortenedAddress}
+              </div>
+              <button 
+                onClick={() => disconnect()}
+                className="flex items-center justify-center bg-white text-slate-900 border-4 border-slate-900 p-2.5 rounded-2xl font-black shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:scale-95 transition-all shrink-0"
+              >
+                <X className="w-5 h-5 stroke-[3]" />
+              </button>
+            </div>
+          ) : (
+            <>
+              <button 
+                onClick={() => setShowConnectors(!showConnectors)}
+                className="flex items-center gap-2 bg-orange-500 text-slate-900 border-4 border-slate-900 px-6 py-2.5 rounded-2xl font-black shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all group overflow-hidden relative shrink-0"
+              >
+                Connect Wallet
+              </button>
+              
+              <AnimatePresence>
+                {showConnectors && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10 }}
+                    className="absolute right-0 mt-4 bg-white border-4 border-slate-900 rounded-3xl p-3 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] min-w-[200px] z-[60]"
+                  >
+                    <div className="flex flex-col gap-2">
+                      {connectors.map((connector) => (
+                        <button
+                          key={connector.id}
+                          onClick={() => {
+                            connect({ connector });
+                            setShowConnectors(false);
+                          }}
+                          className="w-full text-left px-4 py-3 bg-orange-100 hover:bg-orange-200 border-2 border-slate-900 rounded-2xl font-black text-slate-900 transition-all shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                        >
+                          {connector.name}
+                        </button>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </>
+          )}
+        </div>
       </div>
     </nav>
   );
@@ -132,28 +266,40 @@ function TokenInput({
   token, 
   value, 
   onChange, 
-  onSelectToken 
+  onSelectToken,
+  balance,
+  isLoading
 }: { 
   label: string, 
   token: Token, 
   value: string, 
   onChange: (val: string) => void,
-  onSelectToken: () => void
+  onSelectToken: () => void,
+  balance: string,
+  isLoading?: boolean
 }) {
   return (
     <div className="bg-white rounded-3xl p-5 border-4 border-slate-900 shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] group">
       <div className="flex justify-between items-center mb-2">
         <span className="text-xs font-black text-slate-900 uppercase tracking-wider">{label}</span>
-        <span className="text-xs font-black text-orange-600">Balance: {token.balance}</span>
+        <span className="text-xs font-black text-orange-600">Balance: {balance}</span>
       </div>
       <div className="flex items-center gap-4">
-        <input
-          type="text"
-          placeholder="0"
-          value={value}
-          onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ''))}
-          className="bg-transparent text-3xl font-black text-slate-900 outline-none w-full placeholder:text-slate-200"
-        />
+        <div className="relative w-full">
+          <input
+            type="text"
+            placeholder="0"
+            value={value}
+            onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ''))}
+            className="bg-transparent text-3xl font-black text-slate-900 outline-none w-full placeholder:text-slate-200"
+            disabled={label === 'Buy'}
+          />
+          {isLoading && (
+            <div className="absolute right-0 top-1/2 -translate-y-1/2">
+              <Loader2 className="w-6 h-6 text-orange-500 animate-spin" />
+            </div>
+          )}
+        </div>
         <button 
           onClick={onSelectToken}
           className="flex items-center gap-2 bg-orange-100 px-3 py-1.5 rounded-xl border-2 border-slate-900 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all shrink-0"
@@ -169,18 +315,297 @@ function TokenInput({
   );
 }
 
+function TokenSelectorModal({ 
+  isOpen, 
+  onClose, 
+  onSelect, 
+  excludeToken 
+}: { 
+  isOpen: boolean, 
+  onClose: () => void, 
+  onSelect: (token: Token) => void,
+  excludeToken?: Token
+}) {
+  const [searchTerm, setSearchTerm] = useState('');
+  
+  const filteredTokens = TOKENS.filter(t => 
+    (t.symbol.toLowerCase().includes(searchTerm.toLowerCase()) || 
+     t.name.toLowerCase().includes(searchTerm.toLowerCase())) &&
+    t.address !== excludeToken?.address
+  );
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+          />
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+            className="relative w-full max-w-md bg-orange-50 border-4 border-slate-900 rounded-[40px] shadow-[12px_12px_0px_0px_rgba(15,23,42,1)] overflow-hidden flex flex-col max-h-[80vh]"
+          >
+            <div className="p-6 border-b-4 border-slate-900">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-2xl font-black text-slate-900 italic -rotate-1">Select Juice</h3>
+                <button 
+                  onClick={onClose}
+                  className="p-2 hover:bg-orange-100 rounded-xl transition-all"
+                >
+                  <X className="w-6 h-6 text-slate-900 stroke-[3]" />
+                </button>
+              </div>
+              <div className="relative">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                <input 
+                  type="text"
+                  placeholder="Search by name or address"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full bg-white border-4 border-slate-900 rounded-2xl py-4 pl-12 pr-4 font-bold text-slate-900 outline-none focus:ring-4 focus:ring-orange-200 transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]"
+                />
+              </div>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+              {filteredTokens.map((t) => (
+                <button
+                  key={t.address}
+                  onClick={() => {
+                    onSelect(t);
+                    onClose();
+                  }}
+                  className="w-full flex items-center justify-between p-4 bg-white hover:bg-orange-100 border-4 border-slate-900 rounded-2xl transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none mb-2"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className={`w-12 h-12 rounded-full border-2 border-slate-900 flex items-center justify-center text-xl shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] ${t.color}`}>
+                      {t.icon}
+                    </div>
+                    <div className="text-left">
+                      <div className="font-black text-slate-900 text-lg uppercase tracking-tight">{t.symbol}</div>
+                      <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">{t.name}</div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-black text-slate-900">{t.balance}</div>
+                  </div>
+                </button>
+              ))}
+              {filteredTokens.length === 0 && (
+                <div className="text-center py-12">
+                  <div className="text-4xl mb-4">🧊</div>
+                  <div className="font-black text-slate-400">No juice found!</div>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 function SwapPage() {
+  const { address, isConnected } = useAccount();
+  const publicClient = usePublicClient();
+  const { writeContractAsync } = useWriteContract();
+  
   const [tokenA, setTokenA] = useState(TOKENS[0]);
-  const [tokenB, setTokenB] = useState(TOKENS[1]);
+  const [tokenB, setTokenB] = useState(TOKENS[2]);
   const [amountA, setAmountA] = useState('');
   const [amountB, setAmountB] = useState('');
   const [slippage, setSlippage] = useState('0.5');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectingFor, setSelectingFor] = useState<'A' | 'B' | null>(null);
+  const [isQuoting, setIsQuoting] = useState(false);
+  const [quoteError, setQuoteError] = useState(false);
+  
+  const [swapStatus, setSwapStatus] = useState<'idle' | 'approving' | 'swapping' | 'success' | 'error'>('idle');
+  const [txHash, setTxHash] = useState<string | null>(null);
+
+  // Helper to format balance
+  const formatBalance = (rawBalance: bigint | undefined, decimals: number) => {
+    if (!rawBalance) return '0.0000';
+    const balance = Number(rawBalance) / 10 ** decimals;
+    return balance.toLocaleString(undefined, { maximumFractionDigits: 4, minimumFractionDigits: 4 });
+  };
+
+  // Balance for Token A
+  const { data: balanceA_Native, refetch: refetchA_Native } = useBalance({
+    address: tokenA.address === 'NATIVE' ? address : undefined,
+  });
+  const { data: balanceA_ERC20, refetch: refetchA_ERC20 } = useReadContract({
+    address: tokenA.address !== 'NATIVE' ? tokenA.address as `0x${string}` : undefined,
+    abi: erc20ABI,
+    functionName: 'balanceOf',
+    args: address ? [address] : undefined,
+  });
+
+  // Balance for Token B
+  const { data: balanceB_Native, refetch: refetchB_Native } = useBalance({
+    address: tokenB.address === 'NATIVE' ? address : undefined,
+  });
+  const { data: balanceB_ERC20, refetch: refetchB_ERC20 } = useReadContract({
+    address: tokenB.address !== 'NATIVE' ? tokenB.address as `0x${string}` : undefined,
+    abi: erc20ABI,
+    functionName: 'balanceOf',
+    args: address ? [address] : undefined,
+  });
+
+  const refetchBalances = () => {
+    refetchA_Native();
+    refetchA_ERC20();
+    refetchB_Native();
+    refetchB_ERC20();
+  };
+
+  const displayBalanceA = isConnected 
+    ? (tokenA.address === 'NATIVE' 
+        ? formatBalance(balanceA_Native?.value, tokenA.decimals) 
+        : formatBalance(balanceA_ERC20 as bigint | undefined, tokenA.decimals))
+    : '0.0000';
+
+  const displayBalanceB = isConnected 
+    ? (tokenB.address === 'NATIVE' 
+        ? formatBalance(balanceB_Native?.value, tokenB.decimals) 
+        : formatBalance(balanceB_ERC20 as bigint | undefined, tokenB.decimals))
+    : '0.0000';
+
+  // Quoting Logic
+  useEffect(() => {
+    if (!amountA || parseFloat(amountA) <= 0) {
+      setAmountB('');
+      setQuoteError(false);
+      return;
+    }
+
+    const handler = setTimeout(async () => {
+      if (!publicClient) return;
+      setIsQuoting(true);
+      setQuoteError(false);
+
+      try {
+        const tokenIn = tokenA.address === 'NATIVE' ? WMON_ADDRESS : tokenA.address;
+        const tokenOut = tokenB.address === 'NATIVE' ? WMON_ADDRESS : tokenB.address;
+        const parsedAmountIn = parseUnits(amountA, tokenA.decimals);
+
+        const { result } = await publicClient.simulateContract({
+          address: QUOTER_ADDRESS,
+          abi: quoterABI,
+          functionName: 'quoteExactInputSingle',
+          args: [{
+            tokenIn: tokenIn as `0x${string}`,
+            tokenOut: tokenOut as `0x${string}`,
+            amountIn: parsedAmountIn,
+            fee: 3000,
+            sqrtPriceLimitX96: BigInt(0),
+          }],
+        });
+
+        const [amountOut] = result as [bigint, bigint, number, bigint];
+        setAmountB(formatUnits(amountOut, tokenB.decimals));
+      } catch (err) {
+        console.error('Quote error:', err);
+        setAmountB('No route found');
+        setQuoteError(true);
+      } finally {
+        setIsQuoting(false);
+      }
+    }, 500);
+
+    return () => clearTimeout(handler);
+  }, [amountA, tokenA, tokenB, publicClient]);
 
   const swapTokens = () => {
+    const tempToken = tokenA;
     setTokenA(tokenB);
-    setTokenB(tokenA);
+    setTokenB(tempToken);
     setAmountA(amountB);
     setAmountB(amountA);
+  };
+
+  const handleSwap = async () => {
+    if (!address || !amountA || !amountB || quoteError) return;
+
+    try {
+      setSwapStatus('idle');
+      setTxHash(null);
+
+      const parsedAmountIn = parseUnits(amountA, tokenA.decimals);
+      const parsedAmountOut = parseUnits(amountB, tokenB.decimals);
+      const minAmountOut = (parsedAmountOut * BigInt(Math.floor((1 - parseFloat(slippage) / 100) * 1000))) / BigInt(1000);
+
+      const tokenIn = tokenA.address === 'NATIVE' ? WMON_ADDRESS : tokenA.address;
+      const tokenOut = tokenB.address === 'NATIVE' ? WMON_ADDRESS : tokenB.address;
+
+      // 1. Approval if needed
+      if (tokenA.address !== 'NATIVE') {
+        setSwapStatus('approving');
+        const approveTx = await writeContractAsync({
+          address: tokenA.address as `0x${string}`,
+          abi: erc20ApproveABI,
+          functionName: 'approve',
+          args: [SWAP_ROUTER_ADDRESS as `0x${string}`, parsedAmountIn],
+          account: address as `0x${string}`,
+        } as any);
+        await publicClient?.waitForTransactionReceipt({ hash: approveTx });
+      }
+
+      // 2. Swap
+      setSwapStatus('swapping');
+      const swapTx = await writeContractAsync({
+        address: SWAP_ROUTER_ADDRESS as `0x${string}`,
+        abi: swapRouterABI,
+        functionName: 'exactInputSingle',
+        args: [{
+          tokenIn: tokenIn as `0x${string}`,
+          tokenOut: tokenOut as `0x${string}`,
+          fee: 3000,
+          recipient: address as `0x${string}`,
+          amountIn: parsedAmountIn,
+          amountOutMinimum: minAmountOut,
+          sqrtPriceLimitX96: BigInt(0),
+        }],
+        value: tokenA.address === 'NATIVE' ? parsedAmountIn : undefined,
+        account: address as `0x${string}`,
+      } as any);
+
+      setTxHash(swapTx);
+      await publicClient?.waitForTransactionReceipt({ hash: swapTx });
+      setSwapStatus('success');
+      refetchBalances();
+    } catch (err) {
+      console.error('Swap execution error:', err);
+      setSwapStatus('error');
+    }
+  };
+
+  const getButtonText = () => {
+    if (!isConnected) return 'CONNECT WALLET';
+    if (swapStatus === 'approving') return 'APPROVING...';
+    if (swapStatus === 'swapping') return 'SWAPPING...';
+    if (swapStatus === 'success') return 'SUCCESS! ✓';
+    if (swapStatus === 'error') return 'RETRY SWAP';
+    return 'CONFIRM SWAP!';
+  };
+
+  const handleSelectToken = (token: Token) => {
+    if (selectingFor === 'A') {
+      setTokenA(token);
+    } else {
+      setTokenB(token);
+    }
+  };
+
+  const openModal = (side: 'A' | 'B') => {
+    setSelectingFor(side);
+    setIsModalOpen(true);
   };
 
   return (
@@ -204,7 +629,8 @@ function SwapPage() {
           token={tokenA} 
           value={amountA} 
           onChange={setAmountA} 
-          onSelectToken={() => {}}
+          onSelectToken={() => openModal('A')}
+          balance={displayBalanceA}
         />
 
         <div className="relative h-2 flex items-center justify-center -my-3 z-10">
@@ -221,7 +647,9 @@ function SwapPage() {
           token={tokenB} 
           value={amountB} 
           onChange={setAmountB} 
-          onSelectToken={() => {}}
+          onSelectToken={() => openModal('B')}
+          balance={displayBalanceB}
+          isLoading={isQuoting}
         />
 
         <div className="mt-4 space-y-3 px-1 mb-6">
@@ -251,11 +679,34 @@ function SwapPage() {
           </div>
         </div>
 
-        <button className="w-full bg-orange-500 text-slate-900 border-4 border-slate-900 py-5 rounded-[40px] font-black text-2xl tracking-tight shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none active:scale-95 transition-all">
-          CONFIRM SWAP!
+        <button 
+          onClick={() => isConnected ? handleSwap() : null}
+          disabled={isConnected && (!amountA || !amountB || isQuoting || swapStatus === 'approving' || swapStatus === 'swapping')}
+          className={`w-full bg-orange-500 text-slate-900 border-4 border-slate-900 py-5 rounded-[40px] font-black text-2xl tracking-tight shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed`}
+        >
+          {getButtonText()}
         </button>
+
+        {txHash && (
+          <div className="text-center mt-2">
+            <a 
+              href={`https://monadvision.com/tx/${txHash}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-black text-slate-900 bg-emerald-100 border-2 border-slate-900 px-4 py-2 rounded-xl shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] inline-flex items-center gap-2 hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all"
+            >
+              View Transaction <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        )}
       </div>
 
+      <TokenSelectorModal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)}
+        onSelect={handleSelectToken}
+        excludeToken={selectingFor === 'A' ? tokenB : tokenA}
+      />
     </motion.div>
   );
 }
