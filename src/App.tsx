@@ -110,13 +110,13 @@ interface Pool {
 
 // --- Data ---
 const TOKENS: Token[] = [
-  { symbol: 'MON', name: 'Monad', address: 'NATIVE', decimals: 18, icon: '🟣', balance: '0', color: 'bg-purple-500' },
-  { symbol: 'WMON', name: 'Wrapped MON', address: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A', decimals: 18, icon: '🟣', balance: '0', color: 'bg-purple-400' },
-  { symbol: 'USDC', name: 'USD Coin', address: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603', decimals: 6, icon: '💵', balance: '0', color: 'bg-cyan-500' },
-  { symbol: 'USDT', name: 'Tether', address: '0xe7cd86e13AC4309349F30B3435a9d337750fC82D', decimals: 6, icon: '💚', balance: '0', color: 'bg-green-500' },
-  { symbol: 'WETH', name: 'Wrapped Ether', address: '0xEE8c0E9f1BFFb4Eb878d8f15f368A02a35481242', decimals: 18, icon: '💎', balance: '0', color: 'bg-blue-500' },
-  { symbol: 'WBTC', name: 'Wrapped Bitcoin', address: '0x0555E30da8f98308EdB960aa94C0Db47230d2B9c', decimals: 8, icon: '₿', balance: '0', color: 'bg-orange-500' },
-  { symbol: 'SOL', name: 'Solana', address: '0xea17E5a9efEBf1477dB45082d67010E2245217f1', decimals: 9, icon: '◎', balance: '0', color: 'bg-violet-500' },
+  { symbol: 'MON', name: 'Monad', address: 'NATIVE', decimals: 18, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/assets/monad.svg', color: 'bg-purple-500' },
+  { symbol: 'WMON', name: 'Wrapped MON', address: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A', decimals: 18, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/assets/monad.svg', color: 'bg-purple-400' },
+  { symbol: 'USDC', name: 'USD Coin', address: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603', decimals: 6, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/USDC/logo.svg', color: 'bg-cyan-500' },
+  { symbol: 'USDT', name: 'Tether', address: '0xe7cd86e13AC4309349F30B3435a9d337750fC82D', decimals: 6, icon: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xdAC17F958D2ee523a2206206994597C13D831ec7/logo.png', color: 'bg-green-500' },
+  { symbol: 'WETH', name: 'Wrapped Ether', address: '0xEE8c0E9f1BFFb4Eb878d8f15f368A02a35481242', decimals: 18, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/WETH/logo.svg', color: 'bg-blue-500' },
+  { symbol: 'WBTC', name: 'Wrapped Bitcoin', address: '0x0555E30da8f98308EdB960aa94C0Db47230d2B9c', decimals: 8, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/WBTC/logo.svg', color: 'bg-orange-500' },
+  { symbol: 'SOL', name: 'Solana', address: '0xea17E5a9efEBf1477dB45082d67010E2245217f1', decimals: 9, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/SOL/logo.svg', color: 'bg-violet-500' },
 ];
 
 const POOLS: Pool[] = [
@@ -304,9 +304,12 @@ function TokenInput({
           onClick={onSelectToken}
           className="flex items-center gap-2 bg-orange-100 px-3 py-1.5 rounded-xl border-2 border-slate-900 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all shrink-0"
         >
-          <div className={`w-6 h-6 rounded-full border-2 border-slate-900 flex items-center justify-center text-xs ${token.color}`}>
-            {token.icon}
-          </div>
+          <img 
+            src={token.icon} 
+            alt={token.symbol}
+            className="w-6 h-6 rounded-full border-2 border-slate-900"
+            onError={(e) => { e.currentTarget.style.display = 'none' }}
+          />
           <span className="font-black text-slate-900 tracking-tight">{token.symbol}</span>
           <ChevronDown className="w-4 h-4 text-slate-900" />
         </button>
@@ -384,9 +387,12 @@ function TokenSelectorModal({
                   className="w-full flex items-center justify-between p-4 bg-white hover:bg-orange-100 border-4 border-slate-900 rounded-2xl transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none mb-2"
                 >
                   <div className="flex items-center gap-4">
-                    <div className={`w-12 h-12 rounded-full border-2 border-slate-900 flex items-center justify-center text-xl shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] ${t.color}`}>
-                      {t.icon}
-                    </div>
+                    <img 
+                      src={t.icon} 
+                      alt={t.symbol}
+                      className="w-12 h-12 rounded-full border-2 border-slate-900 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]"
+                      onError={(e) => { e.currentTarget.style.display = 'none' }}
+                    />
                     <div className="text-left">
                       <div className="font-black text-slate-900 text-lg uppercase tracking-tight">{t.symbol}</div>
                       <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">{t.name}</div>
@@ -745,12 +751,18 @@ function LiquidityPage() {
               
               <div className="relative flex justify-between items-start mb-8">
                 <div className="flex -space-x-4">
-                  <div className={`w-16 h-16 rounded-full border-4 border-slate-900 flex items-center justify-center text-2xl shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] ${pool.token0.color}`}>
-                    {pool.token0.icon}
-                  </div>
-                  <div className={`w-16 h-16 rounded-full border-4 border-slate-900 flex items-center justify-center text-2xl shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] ${pool.token1.color}`}>
-                    {pool.token1.icon}
-                  </div>
+                  <img 
+                    src={pool.token0.icon} 
+                    alt={pool.token0.symbol}
+                    className="w-16 h-16 rounded-full border-4 border-slate-900 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]"
+                    onError={(e) => { e.currentTarget.style.display = 'none' }}
+                  />
+                  <img 
+                    src={pool.token1.icon} 
+                    alt={pool.token1.symbol}
+                    className="w-16 h-16 rounded-full border-4 border-slate-900 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]"
+                    onError={(e) => { e.currentTarget.style.display = 'none' }}
+                  />
                 </div>
                 <div className="px-4 py-2 bg-white border-2 border-slate-900 rounded-full text-[10px] font-black text-slate-900 tracking-widest uppercase flex items-center gap-2 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]">
                   <div className="w-2 h-2 bg-orange-400 border border-slate-900 rounded-full animate-pulse"></div>
