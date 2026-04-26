@@ -579,6 +579,7 @@ function SwapPage() {
     setTokenB(tempToken);
     setAmountA(amountB);
     setAmountB(amountA);
+    if (swapStatus === 'success' || swapStatus === 'error') setSwapStatus('idle');
   };
 
   const handleSwap = async () => {
@@ -630,7 +631,13 @@ function SwapPage() {
       setTxHash(swapTx);
       await publicClient?.waitForTransactionReceipt({ hash: swapTx });
       setSwapStatus('success');
+      setAmountA('');
+      setAmountB('');
       refetchBalances();
+      setTimeout(() => {
+        setSwapStatus('idle');
+        setTxHash(null);
+      }, 5000);
     } catch (err) {
       console.error('Swap execution error:', err);
       setSwapStatus('error');
@@ -652,6 +659,7 @@ function SwapPage() {
     } else {
       setTokenB(token);
     }
+    if (swapStatus === 'success' || swapStatus === 'error') setSwapStatus('idle');
   };
 
   const openModal = (side: 'A' | 'B') => {
@@ -679,7 +687,10 @@ function SwapPage() {
           label="Sell" 
           token={tokenA} 
           value={amountA} 
-          onChange={setAmountA} 
+          onChange={(v) => {
+            setAmountA(v);
+            if (swapStatus === 'success' || swapStatus === 'error') setSwapStatus('idle');
+          }} 
           onSelectToken={() => openModal('A')}
           balance={displayBalanceA}
         />
@@ -697,7 +708,10 @@ function SwapPage() {
           label="Buy" 
           token={tokenB} 
           value={amountB} 
-          onChange={setAmountB} 
+          onChange={(v) => {
+            setAmountB(v);
+            if (swapStatus === 'success' || swapStatus === 'error') setSwapStatus('idle');
+          }} 
           onSelectToken={() => openModal('B')}
           balance={displayBalanceB}
           isLoading={isQuoting}
