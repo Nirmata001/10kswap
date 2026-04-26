@@ -318,16 +318,74 @@ function TokenInput({
   );
 }
 
+interface TokenListItemProps {
+  token: Token;
+  userAddress: `0x${string}` | undefined;
+  onSelect: (t: Token) => void;
+  key?: string;
+}
+
+function TokenListItem({ 
+  token, 
+  userAddress, 
+  onSelect 
+}: TokenListItemProps) {
+  const { data: nativeBalance } = useBalance({
+    address: token.address === 'NATIVE' ? userAddress : undefined,
+  });
+
+  const { data: erc20Balance } = useReadContract({
+    address: token.address !== 'NATIVE' ? token.address as `0x${string}` : undefined,
+    abi: erc20ABI,
+    functionName: 'balanceOf',
+    args: userAddress ? [userAddress] : undefined,
+  });
+
+  const formattedBalance = () => {
+    if (!userAddress) return '0.0000';
+    if (token.address === 'NATIVE') {
+      return nativeBalance ? (Number(nativeBalance.value) / 10 ** 18).toFixed(4) : '0.0000';
+    }
+    return erc20Balance !== undefined ? (Number(erc20Balance) / 10 ** token.decimals).toFixed(4) : '0.0000';
+  };
+
+  return (
+    <button
+      onClick={() => onSelect(token)}
+      className="w-full flex items-center justify-between p-4 bg-white hover:bg-orange-100 border-4 border-slate-900 rounded-2xl transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none mb-2"
+    >
+      <div className="flex items-center gap-4">
+        <img 
+          src={token.icon} 
+          alt={token.symbol}
+          className="w-12 h-12 rounded-full border-2 border-slate-900 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]"
+          onError={(e) => { e.currentTarget.style.display = 'none' }}
+        />
+        <div className="text-left">
+          <div className="font-black text-slate-900 text-lg uppercase tracking-tight">{token.symbol}</div>
+          <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">{token.name}</div>
+        </div>
+      </div>
+      <div className="text-right">
+        <div className="font-black text-slate-900">{formattedBalance()}</div>
+        <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Balance</div>
+      </div>
+    </button>
+  );
+}
+
 function TokenSelectorModal({ 
   isOpen, 
   onClose, 
   onSelect, 
-  excludeToken 
+  excludeToken,
+  address
 }: { 
   isOpen: boolean, 
   onClose: () => void, 
   onSelect: (token: Token) => void,
-  excludeToken?: Token
+  excludeToken?: Token,
+  address?: `0x${string}`
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   
@@ -377,32 +435,19 @@ function TokenSelectorModal({
             </div>
             
             <div className="flex-1 overflow-y-auto p-4 space-y-2">
-              {filteredTokens.map((t) => (
-                <button
-                  key={t.address}
-                  onClick={() => {
-                    onSelect(t);
-                    onClose();
-                  }}
-                  className="w-full flex items-center justify-between p-4 bg-white hover:bg-orange-100 border-4 border-slate-900 rounded-2xl transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none mb-2"
-                >
-                  <div className="flex items-center gap-4">
-                    <img 
-                      src={t.icon} 
-                      alt={t.symbol}
-                      className="w-12 h-12 rounded-full border-2 border-slate-900 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]"
-                      onError={(e) => { e.currentTarget.style.display = 'none' }}
-                    />
-                    <div className="text-left">
-                      <div className="font-black text-slate-900 text-lg uppercase tracking-tight">{t.symbol}</div>
-                      <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">{t.name}</div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-black text-slate-900">{t.balance}</div>
-                  </div>
-                </button>
-              ))}
+              {filteredTokens.map((t) => {
+                return (
+                  <TokenListItem 
+                    key={t.address}
+                    token={t}
+                    userAddress={address}
+                    onSelect={(token) => {
+                      onSelect(token);
+                      onClose();
+                    }}
+                  />
+                );
+              })}
               {filteredTokens.length === 0 && (
                 <div className="text-center py-12">
                   <div className="text-4xl mb-4">🧊</div>
@@ -544,8 +589,8 @@ function SwapPage() {
       setTxHash(null);
 
       const parsedAmountIn = parseUnits(amountA, tokenA.decimals);
-      const parsedAmountOut = parseUnits(amountB, tokenB.decimals);
-      const minAmountOut = (parsedAmountOut * BigInt(Math.floor((1 - parseFloat(slippage) / 100) * 1000))) / BigInt(1000);
+      const slippageBps = BigInt(Math.round(parseFloat(slippage) * 100));
+      const amountOutMinimum = parseUnits(amountB, tokenB.decimals) * (10000n - slippageBps) / 10000n;
 
       const tokenIn = tokenA.address === 'NATIVE' ? WMON_ADDRESS : tokenA.address;
       const tokenOut = tokenB.address === 'NATIVE' ? WMON_ADDRESS : tokenB.address;
@@ -575,7 +620,7 @@ function SwapPage() {
           fee: 3000,
           recipient: address as `0x${string}`,
           amountIn: parsedAmountIn,
-          amountOutMinimum: minAmountOut,
+          amountOutMinimum: amountOutMinimum,
           sqrtPriceLimitX96: BigInt(0),
         }],
         value: tokenA.address === 'NATIVE' ? parsedAmountIn : undefined,
@@ -659,10 +704,6 @@ function SwapPage() {
         />
 
         <div className="mt-4 space-y-3 px-1 mb-6">
-          <div className="flex justify-between items-center text-sm">
-            <span className="font-bold text-slate-400 uppercase tracking-widest text-[10px]">Price Rate</span>
-            <span className="font-black text-slate-600">1 {tokenA.symbol} = 2,420.69 {tokenB.symbol}</span>
-          </div>
           <div className="flex justify-between items-center">
             <span className="font-bold text-slate-400 uppercase tracking-widest text-[10px] flex items-center gap-1">
               Slippage <Info className="w-3 h-3" />
@@ -712,6 +753,7 @@ function SwapPage() {
         onClose={() => setIsModalOpen(false)}
         onSelect={handleSelectToken}
         excludeToken={selectingFor === 'A' ? tokenB : tokenA}
+        address={address as `0x${string}`}
       />
     </motion.div>
   );
@@ -811,7 +853,7 @@ export default function App() {
         muted
         loop
         playsInline
-        className="fixed inset-0 w-full h-full object-cover pointer-events-none z-0"
+        className="fixed inset-0 w-full h-full object-cover pointer-events-none z-0 brightness-[0.85] contrast-[1.15] saturate-[1.1]"
       >
         <source src="/background.mp4" type="video/mp4" />
       </video>
