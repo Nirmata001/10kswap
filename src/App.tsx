@@ -110,13 +110,13 @@ interface Pool {
 
 // --- Data ---
 const TOKENS: Token[] = [
-  { symbol: 'MON', name: 'Monad', address: 'NATIVE', decimals: 18, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/assets/monad.svg', color: 'bg-purple-500' },
-  { symbol: 'WMON', name: 'Wrapped MON', address: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A', decimals: 18, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/assets/monad.svg', color: 'bg-purple-400' },
-  { symbol: 'USDC', name: 'USD Coin', address: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603', decimals: 6, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/USDC/logo.svg', color: 'bg-cyan-500' },
-  { symbol: 'USDT', name: 'Tether', address: '0xe7cd86e13AC4309349F30B3435a9d337750fC82D', decimals: 6, icon: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xdAC17F958D2ee523a2206206994597C13D831ec7/logo.png', color: 'bg-green-500' },
-  { symbol: 'WETH', name: 'Wrapped Ether', address: '0xEE8c0E9f1BFFb4Eb878d8f15f368A02a35481242', decimals: 18, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/WETH/logo.svg', color: 'bg-blue-500' },
-  { symbol: 'WBTC', name: 'Wrapped Bitcoin', address: '0x0555E30da8f98308EdB960aa94C0Db47230d2B9c', decimals: 8, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/WBTC/logo.svg', color: 'bg-orange-500' },
-  { symbol: 'SOL', name: 'Solana', address: '0xea17E5a9efEBf1477dB45082d67010E2245217f1', decimals: 9, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/SOL/logo.svg', color: 'bg-violet-500' },
+  { symbol: 'MON', name: 'Monad', address: 'NATIVE', decimals: 18, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/assets/monad.svg', balance: '0', color: 'bg-purple-500' },
+  { symbol: 'WMON', name: 'Wrapped MON', address: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A', decimals: 18, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/assets/monad.svg', balance: '0', color: 'bg-purple-400' },
+  { symbol: 'USDC', name: 'USD Coin', address: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603', decimals: 6, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/USDC/logo.svg', balance: '0', color: 'bg-cyan-500' },
+  { symbol: 'USDT', name: 'Tether', address: '0xe7cd86e13AC4309349F30B3435a9d337750fC82D', decimals: 6, icon: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xdAC17F958D2ee523a2206206994597C13D831ec7/logo.png', balance: '0', color: 'bg-green-500' },
+  { symbol: 'WETH', name: 'Wrapped Ether', address: '0xEE8c0E9f1BFFb4Eb878d8f15f368A02a35481242', decimals: 18, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/WETH/logo.svg', balance: '0', color: 'bg-blue-500' },
+  { symbol: 'WBTC', name: 'Wrapped Bitcoin', address: '0x0555E30da8f98308EdB960aa94C0Db47230d2B9c', decimals: 8, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/WBTC/logo.svg', balance: '0', color: 'bg-orange-500' },
+  { symbol: 'SOL', name: 'Solana', address: '0xea17E5a9efEBf1477dB45082d67010E2245217f1', decimals: 9, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/SOL/logo.svg', balance: '0', color: 'bg-violet-500' },
 ];
 
 const POOLS: Pool[] = [
@@ -279,7 +279,7 @@ function TokenInput({
   isLoading?: boolean
 }) {
   return (
-    <div className="bg-white rounded-3xl p-5 border-4 border-slate-900 shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] group">
+    <div className="bg-white/80 backdrop-blur-sm rounded-3xl p-5 border-4 border-slate-900 shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] group">
       <div className="flex justify-between items-center mb-2">
         <span className="text-xs font-black text-slate-900 uppercase tracking-wider">{label}</span>
         <span className="text-xs font-black text-orange-600">Balance: {balance}</span>
@@ -620,11 +620,11 @@ function SwapPage() {
       animate={{ opacity: 1, scale: 1 }}
       className="max-w-xl mx-auto px-6 w-full"
     >
-      <div className="bg-orange-50 rounded-[40px] p-8 shadow-[12px_12px_0px_0px_rgba(15,23,42,1)] border-4 border-slate-900 flex flex-col gap-4">
+      <div className="bg-orange-50/80 backdrop-blur-md rounded-[40px] p-8 shadow-[12px_12px_0px_0px_rgba(15,23,42,1)] border-4 border-slate-900 flex flex-col gap-4">
         <div className="flex justify-between items-center mb-2 px-1">
           <h2 className="text-3xl font-black text-slate-900 tracking-tight italic -rotate-2">Swap Tokens</h2>
           <div className="flex gap-2">
-            <button className="p-2.5 bg-white border-2 border-slate-900 rounded-xl shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all text-slate-900">
+            <button className="p-2.5 bg-white/80 border-2 border-slate-900 rounded-xl shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all text-slate-900">
               <Settings className="w-5 h-5" />
             </button>
           </div>
@@ -667,7 +667,7 @@ function SwapPage() {
             <span className="font-bold text-slate-400 uppercase tracking-widest text-[10px] flex items-center gap-1">
               Slippage <Info className="w-3 h-3" />
             </span>
-            <div className="flex gap-1.5 p-1 bg-white rounded-xl border-2 border-slate-900">
+            <div className="flex gap-1.5 p-1 bg-white/80 rounded-xl border-2 border-slate-900">
               {['0.1', '0.5', '1.0'].map(val => (
                 <button 
                   key={val}
@@ -805,11 +805,16 @@ export default function App() {
 
   return (
     <div className="h-screen w-screen font-sans selection:bg-fuchsia-500 selection:text-white overflow-hidden flex flex-col relative">
-      {/* Background Image */}
-      <div 
-        className="fixed inset-0 bg-cover bg-center bg-no-repeat pointer-events-none"
-        style={{ backgroundImage: 'url("/look_at_these_202604250051.jpeg")' }}
-      />
+      {/* Background Video */}
+      <video
+        autoPlay
+        muted
+        loop
+        playsInline
+        className="fixed inset-0 w-full h-full object-cover pointer-events-none z-0"
+      >
+        <source src="/background.mp4" type="video/mp4" />
+      </video>
 
       <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
 
