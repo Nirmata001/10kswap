@@ -8,7 +8,6 @@ import {
   ArrowDownUp, 
   Settings, 
   Wallet, 
-  Plus, 
   ExternalLink, 
   ChevronDown, 
   Info,
@@ -97,17 +96,6 @@ interface Token {
   color: string;
 }
 
-interface Pool {
-  id: string;
-  token0: Token;
-  token1: Token;
-  apr: string;
-  tvl: string;
-  volume: string;
-  myPosition?: string;
-  cardColor: string;
-}
-
 // --- Data ---
 const TOKENS: Token[] = [
   { symbol: 'MON', name: 'Monad', address: 'NATIVE', decimals: 18, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/assets/monad.svg', balance: '0', color: 'bg-purple-500' },
@@ -117,38 +105,6 @@ const TOKENS: Token[] = [
   { symbol: 'WETH', name: 'Wrapped Ether', address: '0xEE8c0E9f1BFFb4Eb878d8f15f368A02a35481242', decimals: 18, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/WETH/logo.svg', balance: '0', color: 'bg-blue-500' },
   { symbol: 'WBTC', name: 'Wrapped Bitcoin', address: '0x0555E30da8f98308EdB960aa94C0Db47230d2B9c', decimals: 8, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/WBTC/logo.svg', balance: '0', color: 'bg-orange-500' },
   { symbol: 'SOL', name: 'Solana', address: '0xea17E5a9efEBf1477dB45082d67010E2245217f1', decimals: 9, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/SOL/logo.svg', balance: '0', color: 'bg-violet-500' },
-];
-
-const POOLS: Pool[] = [
-  { 
-    id: '1', 
-    token0: TOKENS[4], 
-    token1: TOKENS[0], 
-    apr: '42.5%', 
-    tvl: '$12.4M', 
-    volume: '$2.1M', 
-    myPosition: '$1,200', 
-    cardColor: 'from-lime-400/20 to-blue-500/20' 
-  },
-  { 
-    id: '2', 
-    token0: TOKENS[0], 
-    token1: TOKENS[1], 
-    apr: '4.2%', 
-    tvl: '$8.9M', 
-    volume: '$4.5M', 
-    myPosition: '$450', 
-    cardColor: 'from-blue-500/20 to-cyan-500/20' 
-  },
-  { 
-    id: '3', 
-    token0: TOKENS[2], 
-    token1: TOKENS[1], 
-    apr: '12.8%', 
-    tvl: '$15.2M', 
-    volume: '$1.8M', 
-    cardColor: 'from-orange-500/20 to-cyan-500/20' 
-  },
 ];
 
 // --- Components ---
@@ -190,7 +146,7 @@ function Navbar({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: 
         </div>
 
         <div className="hidden md:flex items-center gap-2 absolute left-1/2 -translate-x-1/2">
-          {['Swap', 'Liquidity'].map((tab) => (
+          {['Swap'].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab.toLowerCase())}
@@ -279,7 +235,7 @@ function TokenInput({
   isLoading?: boolean
 }) {
   return (
-    <div className="bg-white/80 backdrop-blur-sm rounded-3xl p-5 border-4 border-slate-900 shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] group">
+    <div className="bg-white/5 backdrop-blur-sm rounded-3xl p-5 border-4 border-slate-900 shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] group">
       <div className="flex justify-between items-center mb-2">
         <span className="text-xs font-black text-slate-900 uppercase tracking-wider">{label}</span>
         <span className="text-xs font-black text-orange-600">Balance: {balance}</span>
@@ -291,7 +247,7 @@ function TokenInput({
             placeholder="0"
             value={value}
             onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ''))}
-            className="bg-transparent text-3xl font-black text-slate-900 outline-none w-full placeholder:text-slate-200"
+            className="bg-transparent text-3xl font-black text-slate-900 outline-none w-full placeholder:text-slate-500"
             disabled={label === 'Buy'}
           />
           {isLoading && (
@@ -476,9 +432,28 @@ function SwapPage() {
   const [selectingFor, setSelectingFor] = useState<'A' | 'B' | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
   const [quoteError, setQuoteError] = useState(false);
+  const [estimatedGas, setEstimatedGas] = useState<bigint | null>(null);
+  const [gasPrice, setGasPrice] = useState<bigint | null>(null);
   
   const [swapStatus, setSwapStatus] = useState<'idle' | 'approving' | 'swapping' | 'success' | 'error'>('idle');
   const [txHash, setTxHash] = useState<string | null>(null);
+
+  // Fetch gas price once or periodically
+  useEffect(() => {
+    const fetchGasPrice = async () => {
+      if (publicClient) {
+        try {
+          const price = await publicClient.getGasPrice();
+          setGasPrice(price);
+        } catch (err) {
+          console.error('Failed to fetch gas price:', err);
+        }
+      }
+    };
+    fetchGasPrice();
+    const interval = setInterval(fetchGasPrice, 30000); // 30s
+    return () => clearInterval(interval);
+  }, [publicClient]);
 
   // Helper to format balance
   const formatBalance = (rawBalance: bigint | undefined, decimals: number) => {
@@ -533,6 +508,7 @@ function SwapPage() {
     if (!amountA || parseFloat(amountA) <= 0) {
       setAmountB('');
       setQuoteError(false);
+      setEstimatedGas(null);
       return;
     }
 
@@ -559,12 +535,14 @@ function SwapPage() {
           }],
         });
 
-        const [amountOut] = result as [bigint, bigint, number, bigint];
+        const [amountOut, , , gasEstimate] = result as [bigint, bigint, number, bigint];
         setAmountB(formatUnits(amountOut, tokenB.decimals));
+        setEstimatedGas(gasEstimate);
       } catch (err) {
         console.error('Quote error:', err);
         setAmountB('No route found');
         setQuoteError(true);
+        setEstimatedGas(null);
       } finally {
         setIsQuoting(false);
       }
@@ -673,56 +651,93 @@ function SwapPage() {
       animate={{ opacity: 1, scale: 1 }}
       className="max-w-xl mx-auto px-6 w-full"
     >
-      <div className="bg-orange-50/80 backdrop-blur-md rounded-[40px] p-8 shadow-[12px_12px_0px_0px_rgba(15,23,42,1)] border-4 border-slate-900 flex flex-col gap-4">
+      <div className="bg-white/10 backdrop-blur-lg rounded-[40px] p-8 shadow-[12px_12px_0px_0px_rgba(15,23,42,1)] border-4 border-slate-900 flex flex-col gap-4">
         <div className="flex justify-between items-center mb-2 px-1">
           <h2 className="text-3xl font-black text-slate-900 tracking-tight italic -rotate-2">Swap Tokens</h2>
           <div className="flex gap-2">
-            <button className="p-2.5 bg-white/80 border-2 border-slate-900 rounded-xl shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all text-slate-900">
+            <button className="p-2.5 bg-white/10 backdrop-blur-md border-2 border-slate-900 rounded-xl shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all text-white">
               <Settings className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        <TokenInput 
-          label="Sell" 
-          token={tokenA} 
-          value={amountA} 
-          onChange={(v) => {
-            setAmountA(v);
-            if (swapStatus === 'success' || swapStatus === 'error') setSwapStatus('idle');
-          }} 
-          onSelectToken={() => openModal('A')}
-          balance={displayBalanceA}
-        />
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div 
+            key={tokenA.symbol}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+          >
+            <TokenInput 
+              label="Sell" 
+              token={tokenA} 
+              value={amountA} 
+              onChange={(v) => {
+                setAmountA(v);
+                if (swapStatus === 'success' || swapStatus === 'error') setSwapStatus('idle');
+              }} 
+              onSelectToken={() => openModal('A')}
+              balance={displayBalanceA}
+            />
+          </motion.div>
+        </AnimatePresence>
 
         <div className="relative h-2 flex items-center justify-center -my-3 z-10">
-          <button 
+          <motion.button 
             onClick={swapTokens}
-            className="bg-yellow-400 border-4 border-slate-900 p-3 rounded-2xl text-slate-900 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:scale-110 active:shadow-none active:translate-x-[4px] active:translate-y-[4px] transition-all group"
+            whileHover={{ scale: 1.1, rotate: 180 }}
+            whileTap={{ scale: 0.9, rotate: 360 }}
+            transition={{ type: "spring", stiffness: 400, damping: 17 }}
+            className="bg-yellow-400 border-4 border-slate-900 p-3 rounded-2xl text-slate-900 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] active:shadow-none transition-shadow group"
           >
             <ArrowDownUp className="w-6 h-6 stroke-[3]" />
-          </button>
+          </motion.button>
         </div>
 
-        <TokenInput 
-          label="Buy" 
-          token={tokenB} 
-          value={amountB} 
-          onChange={(v) => {
-            setAmountB(v);
-            if (swapStatus === 'success' || swapStatus === 'error') setSwapStatus('idle');
-          }} 
-          onSelectToken={() => openModal('B')}
-          balance={displayBalanceB}
-          isLoading={isQuoting}
-        />
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div 
+            key={tokenB.symbol}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+          >
+            <TokenInput 
+              label="Buy" 
+              token={tokenB} 
+              value={amountB} 
+              onChange={(v) => {
+                setAmountB(v);
+                if (swapStatus === 'success' || swapStatus === 'error') setSwapStatus('idle');
+              }} 
+              onSelectToken={() => openModal('B')}
+              balance={displayBalanceB}
+              isLoading={isQuoting}
+            />
+          </motion.div>
+        </AnimatePresence>
 
         <div className="mt-4 space-y-3 px-1 mb-6">
+          <div className="flex justify-between items-center text-sm">
+            <span className="font-bold text-slate-900 uppercase tracking-widest text-[10px] flex items-center gap-1">
+              Estimated Gas <Droplets className="w-3 h-3" />
+            </span>
+            <span className="font-black text-slate-900">
+              {(() => {
+                if (estimatedGas === null || gasPrice === null) return '~ 0.00 MON';
+                try {
+                  const fee = BigInt(estimatedGas) * BigInt(gasPrice);
+                  return formatUnits(fee, 18).slice(0, 8) + ' MON';
+                } catch (e) {
+                  return '~ 0.00 MON';
+                }
+              })()}
+            </span>
+          </div>
           <div className="flex justify-between items-center">
-            <span className="font-bold text-slate-400 uppercase tracking-widest text-[10px] flex items-center gap-1">
+            <span className="font-bold text-slate-900 uppercase tracking-widest text-[10px] flex items-center gap-1">
               Slippage <Info className="w-3 h-3" />
             </span>
-            <div className="flex gap-1.5 p-1 bg-white/80 rounded-xl border-2 border-slate-900">
+            <div className="flex gap-1.5 p-1 bg-white/10 backdrop-blur-md rounded-xl border-2 border-slate-900">
               {['0.1', '0.5', '1.0'].map(val => (
                 <button 
                   key={val}
@@ -740,13 +755,33 @@ function SwapPage() {
           </div>
         </div>
 
-        <button 
+        <motion.button 
           onClick={() => isConnected ? handleSwap() : null}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          animate={swapStatus === 'success' ? { 
+            backgroundColor: '#10b981', 
+            scale: [1, 1.05, 1],
+            transition: { duration: 0.3 }
+          } : swapStatus === 'error' ? { 
+             x: [0, -4, 4, -4, 4, 0],
+             transition: { duration: 0.4 }
+          } : {}}
           disabled={isConnected && (!amountA || !amountB || isQuoting || swapStatus === 'approving' || swapStatus === 'swapping')}
-          className={`w-full bg-orange-500 text-slate-900 border-4 border-slate-900 py-5 rounded-[40px] font-black text-2xl tracking-tight shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed`}
+          className={`w-full bg-orange-500 text-slate-900 border-4 border-slate-900 py-5 rounded-[40px] font-black text-2xl tracking-tight shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none transition-all disabled:opacity-50 disabled:cursor-not-allowed`}
         >
-          {getButtonText()}
-        </button>
+          <AnimatePresence mode="wait">
+            <motion.span
+              key={getButtonText()}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="inline-block"
+            >
+              {getButtonText()}
+            </motion.span>
+          </AnimatePresence>
+        </motion.button>
 
         {txHash && (
           <div className="text-center mt-2">
@@ -773,115 +808,22 @@ function SwapPage() {
   );
 }
 
-function LiquidityPage() {
-  return (
-    <motion.div 
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="max-w-6xl mx-auto px-6 w-full h-full flex flex-col justify-center py-4"
-    >
-      <div className="flex flex-col md:flex-row justify-between items-end mb-8 gap-6">
-        <div>
-          <h1 className="text-6xl font-black text-slate-900 mb-2 tracking-tighter italic -rotate-1">Your Stash</h1>
-          <p className="text-slate-900 font-bold bg-yellow-300 inline-block px-4 py-1 border-2 border-slate-900 rounded-lg shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]">
-            Collect rewards from your exclusive liquidity cards!
-          </p>
-        </div>
-        <button className="flex items-center gap-3 bg-white text-orange-600 border-4 border-slate-900 px-8 py-5 rounded-[2.5rem] font-black shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none transition-all whitespace-nowrap">
-          <Plus className="w-8 h-8 stroke-[3]" />
-          Add More Juice
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
-        {POOLS.map((pool, idx) => (
-          <motion.div
-            key={pool.id}
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: idx * 0.1 }}
-            whileHover={{ y: -12, rotateY: 5 }}
-            className={`bg-white p-1 rounded-[44px] border-4 border-slate-900 shadow-[10px_10px_0px_0px_rgba(15,23,42,1)] relative overflow-hidden group cursor-pointer active:scale-95 transition-all`}
-          >
-            <div className={`bg-gradient-to-br ${pool.cardColor.replace('/20', '/40')} rounded-[36px] p-8 h-full flex flex-col relative overflow-hidden`}>
-              
-              <div className="relative flex justify-between items-start mb-8">
-                <div className="flex -space-x-4">
-                  <img 
-                    src={pool.token0.icon} 
-                    alt={pool.token0.symbol}
-                    className="w-16 h-16 rounded-full border-4 border-slate-900 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]"
-                    onError={(e) => { e.currentTarget.style.display = 'none' }}
-                  />
-                  <img 
-                    src={pool.token1.icon} 
-                    alt={pool.token1.symbol}
-                    className="w-16 h-16 rounded-full border-4 border-slate-900 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]"
-                    onError={(e) => { e.currentTarget.style.display = 'none' }}
-                  />
-                </div>
-                <div className="px-4 py-2 bg-white border-2 border-slate-900 rounded-full text-[10px] font-black text-slate-900 tracking-widest uppercase flex items-center gap-2 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]">
-                  <div className="w-2 h-2 bg-orange-400 border border-slate-900 rounded-full animate-pulse"></div>
-                  #{pool.id.padStart(4, '0')}
-                </div>
-              </div>
-
-              <div className="relative mb-6">
-                <h3 className="text-4xl font-black text-slate-900 tracking-tighter mb-1 uppercase italic">
-                  {pool.token0.symbol} + {pool.token1.symbol}
-                </h3>
-                <span className="text-[12px] font-black text-slate-900 bg-yellow-400 border-2 border-slate-900 px-4 py-1 rounded-full uppercase tracking-wider inline-block rotate-2">Super Farm</span>
-              </div>
-
-              <div className="relative mt-auto">
-                <div className="text-xs font-black text-slate-900 uppercase tracking-widest mb-1">JUICE SCALE</div>
-                <div className="text-5xl font-black text-slate-900 mb-6 italic drop-shadow-[2px_2px_0px_rgba(255,255,255,1)]">{pool.myPosition || '$0.00'}</div>
-                
-                <div className="flex justify-between items-center pt-6 border-t-4 border-slate-900/10">
-                  <div className="flex flex-col">
-                    <span className="text-[10px] font-black text-slate-900 uppercase tracking-widest">Winnings</span>
-                    <span className="text-2xl font-black text-emerald-600 underline decoration-4 underline-offset-4">+12.4 SWAP</span>
-                  </div>
-                  <button className="p-5 bg-slate-900 text-white rounded-2xl hover:bg-orange-500 hover:scale-110 active:translate-x-[2px] active:translate-y-[2px] transition-all shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]">
-                    <ExternalLink className="w-6 h-6 stroke-[3]" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        ))}
-      </div>
-
-    </motion.div>
-  );
-}
-
 export default function App() {
   const [activeTab, setActiveTab] = useState('swap');
 
   return (
     <div className="h-screen w-screen font-sans selection:bg-fuchsia-500 selection:text-white overflow-hidden flex flex-col relative">
-      {/* Background Video */}
-      <video
-        autoPlay
-        muted
-        loop
-        playsInline
+      {/* Background Image */}
+      <img
+        src="/look_at_these_202604250051.jpeg"
+        alt="Background"
         className="fixed inset-0 w-full h-full object-cover pointer-events-none z-0 brightness-[0.85] contrast-[1.15] saturate-[1.1]"
-      >
-        <source src="/background.mp4" type="video/mp4" />
-      </video>
+      />
 
       <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
 
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center pt-20">
-        <AnimatePresence mode="wait">
-          {activeTab === 'swap' ? (
-            <SwapPage key="swap" />
-          ) : (
-            <LiquidityPage key="liquidity" />
-          )}
-        </AnimatePresence>
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center pt-20 overflow-y-auto w-full">
+        <SwapPage />
       </main>
     </div>
   );
