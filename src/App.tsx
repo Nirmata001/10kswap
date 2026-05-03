@@ -815,12 +815,15 @@ export default function App() {
   return (
     <div className="h-screen w-screen font-sans selection:bg-fuchsia-500 selection:text-white overflow-hidden flex flex-col relative bg-slate-950">
       {/* Background Image */}
-      <img
-        src="/look_at_these_202604250051.jpeg"
-        alt="Background"
-        onLoad={() => setBgLoaded(true)}
-        className={`fixed inset-0 w-full h-full object-cover pointer-events-none z-0 brightness-[0.85] contrast-[1.15] saturate-[1.1] transition-opacity duration-1000 ${bgLoaded ? 'opacity-100' : 'opacity-0'}`}
-      />
+      <picture>
+        <source media="(min-width: 768px)" srcSet="/look_at_these_202604250051.jpeg" />
+        <img
+          src="/look_at_these_pictures,_i_202605032028.jpeg"
+          alt="Background"
+          onLoad={() => setBgLoaded(true)}
+          className={`fixed inset-0 w-full h-full object-cover pointer-events-none z-0 brightness-[0.85] contrast-[1.15] saturate-[1.1] transition-opacity duration-1000 ${bgLoaded ? 'opacity-100' : 'opacity-0'}`}
+        />
+      </picture>
 
       <AnimatePresence>
         {bgLoaded && (
