@@ -810,21 +810,40 @@ function SwapPage() {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('swap');
+  const [bgLoaded, setBgLoaded] = useState(false);
 
   return (
-    <div className="h-screen w-screen font-sans selection:bg-fuchsia-500 selection:text-white overflow-hidden flex flex-col relative">
+    <div className="h-screen w-screen font-sans selection:bg-fuchsia-500 selection:text-white overflow-hidden flex flex-col relative bg-slate-950">
       {/* Background Image */}
       <img
         src="/look_at_these_202604250051.jpeg"
         alt="Background"
-        className="fixed inset-0 w-full h-full object-cover pointer-events-none z-0 brightness-[0.85] contrast-[1.15] saturate-[1.1]"
+        onLoad={() => setBgLoaded(true)}
+        className={`fixed inset-0 w-full h-full object-cover pointer-events-none z-0 brightness-[0.85] contrast-[1.15] saturate-[1.1] transition-opacity duration-1000 ${bgLoaded ? 'opacity-100' : 'opacity-0'}`}
       />
 
-      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
+      <AnimatePresence>
+        {bgLoaded && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5 }}
+            className="flex flex-col h-full w-full relative z-10"
+          >
+            <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
 
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center pt-20 overflow-y-auto w-full">
-        <SwapPage />
-      </main>
+            <main className="relative flex-1 flex flex-col items-center justify-center pt-20 overflow-y-auto w-full">
+              <SwapPage />
+            </main>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {!bgLoaded && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950">
+           <Loader2 className="w-12 h-12 text-orange-500 animate-spin" />
+        </div>
+      )}
     </div>
   );
 }
