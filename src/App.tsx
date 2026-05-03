@@ -812,6 +812,14 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('swap');
   const [bgLoaded, setBgLoaded] = useState(false);
 
+  useEffect(() => {
+    // Fallback: if background hasn't loaded in 5 seconds, show the app anyway
+    const timer = setTimeout(() => {
+      setBgLoaded(true);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <div className="h-screen w-screen font-sans selection:bg-fuchsia-500 selection:text-white overflow-hidden flex flex-col relative bg-slate-950">
       {/* Background Image */}
@@ -821,6 +829,7 @@ export default function App() {
           src="/look_at_these_pictures,_i_202605032028.jpeg"
           alt="Background"
           onLoad={() => setBgLoaded(true)}
+          onError={() => setBgLoaded(true)}
           className={`fixed inset-0 w-full h-full object-cover pointer-events-none z-0 brightness-[0.85] contrast-[1.15] saturate-[1.1] transition-opacity duration-1000 ${bgLoaded ? 'opacity-100' : 'opacity-0'}`}
         />
       </picture>
