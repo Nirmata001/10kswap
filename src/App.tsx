@@ -192,16 +192,25 @@ function Navbar({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: 
                     className="absolute right-0 mt-4 bg-white border-4 border-slate-900 rounded-3xl p-3 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] min-w-[200px] z-[60]"
                   >
                     <div className="flex flex-col gap-2">
-                      {connectors.map((connector) => (
+                      {[...connectors].sort((a, b) => {
+                        if (a.name === 'Injected') return 1;
+                        if (b.name === 'Injected') return -1;
+                        return 0;
+                      }).map((connector) => (
                         <button
                           key={connector.id}
                           onClick={() => {
                             connect({ connector });
                             setShowConnectors(false);
                           }}
-                          className="w-full text-left px-4 py-3 bg-orange-100 hover:bg-orange-200 border-2 border-slate-900 rounded-2xl font-black text-slate-900 transition-all shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                          className="w-full flex items-center gap-3 px-4 py-3 bg-orange-100 hover:bg-orange-200 border-2 border-slate-900 rounded-2xl font-black text-slate-900 transition-all shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
                         >
-                          {connector.name}
+                          {connector.icon ? (
+                            <img src={connector.icon} alt={connector.name} className="w-6 h-6 rounded-md object-contain" />
+                          ) : (
+                            <Wallet className="w-6 h-6 text-slate-900" />
+                          )}
+                          {connector.name === 'Rabby Wallet' ? 'Rabby' : connector.name}
                         </button>
                       ))}
                     </div>
