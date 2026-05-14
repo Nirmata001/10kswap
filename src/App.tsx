@@ -103,8 +103,6 @@ const TOKENS: Token[] = [
   { symbol: 'USDC', name: 'USD Coin', address: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603', decimals: 6, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/USDC/logo.svg', balance: '0', color: 'bg-cyan-500' },
   { symbol: 'USDT', name: 'Tether', address: '0xe7cd86e13AC4309349F30B3435a9d337750fC82D', decimals: 6, icon: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xdAC17F958D2ee523a2206206994597C13D831ec7/logo.png', balance: '0', color: 'bg-green-500' },
   { symbol: 'WETH', name: 'Wrapped Ether', address: '0xEE8c0E9f1BFFb4Eb878d8f15f368A02a35481242', decimals: 18, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/WETH/logo.svg', balance: '0', color: 'bg-blue-500' },
-  { symbol: 'WBTC', name: 'Wrapped Bitcoin', address: '0x0555E30da8f98308EdB960aa94C0Db47230d2B9c', decimals: 8, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/WBTC/logo.svg', balance: '0', color: 'bg-orange-500' },
-  { symbol: 'SOL', name: 'Solana', address: '0xea17E5a9efEBf1477dB45082d67010E2245217f1', decimals: 9, icon: 'https://raw.githubusercontent.com/monad-crypto/token-list/refs/heads/main/mainnet/SOL/logo.svg', balance: '0', color: 'bg-violet-500' },
 ];
 
 // --- Components ---
@@ -140,6 +138,7 @@ function Navbar({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: 
     <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'bg-white/40 backdrop-blur-xl py-3' : 'bg-transparent py-6'}`}>
       <div className="w-full px-8 md:px-12 flex justify-between items-center relative">
         <div className="flex items-center gap-2 shrink-0">
+          <img src="https://pbs.twimg.com/profile_images/1954851397649711104/evoBVFM0_400x400.jpg" alt="10kSWAP Logo" className="w-8 h-8 rounded-full border-2 border-slate-900 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] object-cover" />
           <div className="text-3xl font-black text-orange-600 tracking-tighter">
             10k<span className="text-amber-600">SWAP</span>
           </div>
@@ -229,7 +228,7 @@ function TokenInput({
   label: string, 
   token: Token, 
   value: string, 
-  onChange: (val: string) => void,
+  onChange: (val: string) => void, 
   onSelectToken: () => void,
   balance: string,
   isLoading?: boolean
@@ -640,6 +639,23 @@ function SwapPage() {
     if (swapStatus === 'success' || swapStatus === 'error') setSwapStatus('idle');
   };
 
+  const handlePercentageSelect = (percent: number) => {
+    let rawBalance: bigint | undefined;
+    if (tokenA.address === 'NATIVE') {
+      rawBalance = balanceA_Native?.value;
+    } else {
+      rawBalance = balanceA_ERC20 as bigint | undefined;
+    }
+
+    if (!rawBalance) return;
+
+    // For NATIVE, we might want to subtract a bit for gas if it's 100%
+    // but the user asked for 25, 50, 75, so we'll do straight percentages.
+    const amount = (rawBalance * BigInt(percent)) / 100n;
+    setAmountA(formatUnits(amount, tokenA.decimals));
+    if (swapStatus === 'success' || swapStatus === 'error') setSwapStatus('idle');
+  };
+
   const openModal = (side: 'A' | 'B') => {
     setSelectingFor(side);
     setIsModalOpen(true);
@@ -659,6 +675,18 @@ function SwapPage() {
               <Settings className="w-5 h-5" />
             </button>
           </div>
+        </div>
+
+        <div className="flex justify-end gap-2 mb-2 px-1">
+          {[25, 50, 75, 100].map(p => (
+            <button 
+              key={p}
+              onClick={() => handlePercentageSelect(p)}
+              className="text-[10px] font-black bg-white/40 backdrop-blur-sm border-2 border-slate-900 text-slate-900 px-3 py-1 rounded-xl shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:scale-95 transition-all"
+            >
+              {p === 100 ? 'MAX' : `${p}%`}
+            </button>
+          ))}
         </div>
 
         <AnimatePresence mode="popLayout" initial={false}>
