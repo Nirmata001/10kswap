@@ -144,22 +144,6 @@ function Navbar({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: 
           </div>
         </div>
 
-        <div className="hidden md:flex items-center gap-2 absolute left-1/2 -translate-x-1/2">
-          {['Swap'].map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab.toLowerCase())}
-              className={`px-6 py-2 rounded-2xl text-sm font-black transition-all border-4 border-slate-900 ${
-                activeTab === tab.toLowerCase() 
-                  ? 'bg-orange-400 text-slate-900 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]' 
-                  : 'bg-white text-slate-500 hover:text-orange-600 hover:shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-
         <div className="relative" ref={dropdownRef}>
           {isConnected ? (
             <div className="flex items-center gap-2">
@@ -869,7 +853,7 @@ export default function App() {
           >
             <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
 
-            <main className="relative flex-1 flex flex-col items-center justify-center pt-20 overflow-y-auto w-full">
+            <main className="relative flex-1 flex flex-col items-center justify-center py-20 overflow-y-auto w-full">
               <SwapPage />
             </main>
           </motion.div>
