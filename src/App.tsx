@@ -853,7 +853,7 @@ export default function App() {
           >
             <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
 
-            <main className="relative flex-1 flex flex-col items-center justify-center py-20 overflow-y-auto w-full">
+            <main className="relative flex-1 flex flex-col items-center justify-center py-20 overflow-hidden w-full">
               <SwapPage />
             </main>
           </motion.div>
