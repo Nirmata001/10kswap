@@ -17,7 +17,9 @@ import {
   CreditCard,
   Droplets,
   Repeat,
-  Loader2
+  Loader2,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAccount, useConnect, useDisconnect, useBalance, useReadContract, usePublicClient, useWriteContract, useWaitForTransactionReceipt } from 'wagmi';
@@ -84,6 +86,124 @@ const quoterABI = [{
 const QUOTER_ADDRESS = '0x661e93cca42afacb172121ef892830ca3b70f08d';
 const SWAP_ROUTER_ADDRESS = '0xfe31f71c1b106eac32f1a19239c9a9a72ddfb900';
 const WMON_ADDRESS = '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A';
+
+// --- Sound Synthesizer System ---
+interface SoundConfig {
+  enabled: boolean;
+}
+
+export const soundConfig: SoundConfig = {
+  enabled: typeof window !== 'undefined' ? localStorage.getItem('soundEnabled') !== 'false' : true,
+};
+
+let audioCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+export const playSound = (type: 'click' | 'select' | 'swap' | 'success' | 'error') => {
+  if (!soundConfig.enabled) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    if (type === 'click') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1200, now);
+      osc.frequency.exponentialRampToValueAtTime(700, now + 0.04);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    } 
+    else if (type === 'select') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(400, now);
+      osc.frequency.exponentialRampToValueAtTime(800, now + 0.1);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    } 
+    else if (type === 'swap') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(650, now + 0.18);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } 
+    else if (type === 'success') {
+      const playTone = (freq: number, startDelay: number, duration: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + startDelay);
+        
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1500, now + startDelay);
+        filter.frequency.exponentialRampToValueAtTime(900, now + startDelay + duration);
+        
+        gain.gain.setValueAtTime(0.0, now + startDelay);
+        gain.gain.linearRampToValueAtTime(0.1, now + startDelay + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + startDelay + duration);
+        
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        
+        osc.start(now + startDelay);
+        osc.stop(now + startDelay + duration + 0.05);
+      };
+      playTone(523.25, 0.0, 0.25);     // C5
+      playTone(659.25, 0.06, 0.25);    // E5
+      playTone(783.99, 0.12, 0.25);    // G5
+      playTone(1046.50, 0.18, 0.45);   // C6
+    } 
+    else if (type === 'error') {
+      const playBuzz = (freq: number, startDelay: number, duration: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + startDelay);
+        gain.gain.setValueAtTime(0.08, now + startDelay);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + startDelay + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + startDelay);
+        osc.stop(now + startDelay + duration + 0.05);
+      };
+      playBuzz(150, 0.0, 0.1);
+      playBuzz(135, 0.11, 0.14);
+    }
+  } catch (e) {
+    console.warn('Audio blocked or unsupported:', e);
+  }
+};
 
 // --- Types ---
 interface Token {
@@ -152,7 +272,7 @@ function Navbar({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: 
                 {shortenedAddress}
               </div>
               <button 
-                onClick={() => disconnect()}
+                onClick={() => { playSound('error'); disconnect(); }}
                 className="flex items-center justify-center bg-white text-slate-900 border-4 border-slate-900 p-2.5 rounded-2xl font-black shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:scale-95 transition-all shrink-0"
               >
                 <X className="w-5 h-5 stroke-[3]" />
@@ -161,7 +281,7 @@ function Navbar({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: 
           ) : (
             <>
               <button 
-                onClick={() => setShowConnectors(!showConnectors)}
+                onClick={() => { playSound('click'); setShowConnectors(!showConnectors); }}
                 className="flex items-center gap-2 bg-orange-500 text-slate-900 border-4 border-slate-900 px-6 py-2.5 rounded-2xl font-black shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all group overflow-hidden relative shrink-0"
               >
                 Connect Wallet
@@ -184,6 +304,7 @@ function Navbar({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: 
                         <button
                           key={connector.id}
                           onClick={() => {
+                            playSound('select');
                             connect({ connector });
                             setShowConnectors(false);
                           }}
@@ -351,7 +472,7 @@ function TokenSelectorModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
+            onClick={() => { playSound('click'); onClose(); }}
             className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
           />
           <motion.div 
@@ -364,7 +485,7 @@ function TokenSelectorModal({
               <div className="flex justify-between items-center mb-6">
                 <h3 className="text-2xl font-black text-slate-900 italic -rotate-1">Select Juice</h3>
                 <button 
-                  onClick={onClose}
+                  onClick={() => { playSound('click'); onClose(); }}
                   className="p-2 hover:bg-orange-100 rounded-xl transition-all"
                 >
                   <X className="w-6 h-6 text-slate-900 stroke-[3]" />
@@ -390,6 +511,7 @@ function TokenSelectorModal({
                     token={t}
                     userAddress={address}
                     onSelect={(token) => {
+                      playSound('select');
                       onSelect(token);
                       onClose();
                     }}
@@ -429,6 +551,18 @@ function SwapPage() {
   
   const [swapStatus, setSwapStatus] = useState<'idle' | 'approving' | 'swapping' | 'success' | 'error'>('idle');
   const [txHash, setTxHash] = useState<string | null>(null);
+
+  const [soundOn, setSoundOn] = useState(() => soundConfig.enabled);
+
+  const toggleSound = () => {
+    const next = !soundOn;
+    soundConfig.enabled = next;
+    localStorage.setItem('soundEnabled', String(next));
+    setSoundOn(next);
+    if (next) {
+      setTimeout(() => playSound('select'), 50);
+    }
+  };
 
   // Fetch gas price once or periodically
   useEffect(() => {
@@ -544,6 +678,7 @@ function SwapPage() {
   }, [amountA, tokenA, tokenB, publicClient]);
 
   const swapTokens = () => {
+    playSound('swap');
     const tempToken = tokenA;
     setTokenA(tokenB);
     setTokenB(tempToken);
@@ -558,6 +693,7 @@ function SwapPage() {
     try {
       setSwapStatus('idle');
       setTxHash(null);
+      playSound('click');
 
       const parsedAmountIn = parseUnits(amountA, tokenA.decimals);
       const slippageBps = BigInt(Math.round(parseFloat(slippage) * 100));
@@ -569,6 +705,7 @@ function SwapPage() {
       // 1. Approval if needed
       if (tokenA.address !== 'NATIVE') {
         setSwapStatus('approving');
+        playSound('click');
         const approveTx = await writeContractAsync({
           address: tokenA.address as `0x${string}`,
           abi: erc20ApproveABI,
@@ -581,6 +718,7 @@ function SwapPage() {
 
       // 2. Swap
       setSwapStatus('swapping');
+      playSound('click');
       const swapTx = await writeContractAsync({
         address: SWAP_ROUTER_ADDRESS as `0x${string}`,
         abi: swapRouterABI,
@@ -600,6 +738,7 @@ function SwapPage() {
 
       setTxHash(swapTx);
       await publicClient?.waitForTransactionReceipt({ hash: swapTx });
+      playSound('success');
       setSwapStatus('success');
       setAmountA('');
       setAmountB('');
@@ -610,6 +749,7 @@ function SwapPage() {
       }, 5000);
     } catch (err) {
       console.error('Swap execution error:', err);
+      playSound('error');
       setSwapStatus('error');
     }
   };
@@ -650,6 +790,7 @@ function SwapPage() {
   };
 
   const openModal = (side: 'A' | 'B') => {
+    playSound('click');
     setSelectingFor(side);
     setIsModalOpen(true);
   };
@@ -664,7 +805,19 @@ function SwapPage() {
         <div className="flex justify-between items-center mb-2 px-1">
           <h2 className="text-3xl font-black text-slate-900 tracking-tight italic -rotate-2">Swap Tokens</h2>
           <div className="flex gap-2">
-            <button className="p-2.5 bg-white/10 backdrop-blur-md border-2 border-slate-900 rounded-xl shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all text-white">
+            <button 
+              onClick={toggleSound}
+              className={`p-2.5 border-2 border-slate-900 rounded-xl shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all ${
+                soundOn ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white'
+              }`}
+              title={soundOn ? 'Sound Effects: Mute' : 'Sound Effects: Unmute'}
+            >
+              {soundOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+            </button>
+            <button 
+              onClick={() => playSound('click')}
+              className="p-2.5 bg-white/10 backdrop-blur-md border-2 border-slate-900 rounded-xl shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all text-white"
+            >
               <Settings className="w-5 h-5" />
             </button>
           </div>
@@ -674,7 +827,10 @@ function SwapPage() {
           {[25, 50, 75, 100].map(p => (
             <button 
               key={p}
-              onClick={() => handlePercentageSelect(p)}
+              onClick={() => {
+                playSound('select');
+                handlePercentageSelect(p);
+              }}
               className="text-[10px] font-black bg-white/40 backdrop-blur-sm border-2 border-slate-900 text-slate-900 px-3 py-1 rounded-xl shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:scale-95 transition-all"
             >
               {p === 100 ? 'MAX' : `${p}%`}
@@ -762,7 +918,10 @@ function SwapPage() {
               {['0.1', '0.5', '1.0'].map(val => (
                 <button 
                   key={val}
-                  onClick={() => setSlippage(val)}
+                  onClick={() => {
+                    playSound('click');
+                    setSlippage(val);
+                  }}
                   className={`px-3 py-1 rounded-lg text-[10px] font-black transition-all ${
                     slippage === val 
                       ? 'bg-orange-600 text-white shadow-[2px_2px_0px_0px_rgba(15,23,42,1)]' 
@@ -777,7 +936,12 @@ function SwapPage() {
         </div>
 
         <motion.button 
-          onClick={() => isConnected ? handleSwap() : null}
+          onClick={() => {
+            playSound('click');
+            if (isConnected) {
+              handleSwap();
+            }
+          }}
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           animate={swapStatus === 'success' ? { 
