@@ -264,7 +264,27 @@ function Navbar({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: 
           </div>
         </div>
 
-        <div className="relative" ref={dropdownRef}>
+        <div className="flex items-center gap-3">
+          <motion.a
+            href="https://opensea.io/collection/the-10k-squad-350905768"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => playSound('click')}
+            whileHover={{ scale: 1.1, rotate: 3 }}
+            whileTap={{ scale: 0.9 }}
+            title="View The 10K Squad Collection on OpenSea"
+            aria-label="View The 10K Squad Collection on OpenSea"
+            className="flex items-center justify-center bg-slate-900 border-4 border-slate-900 w-[52px] h-[52px] rounded-2xl shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] active:scale-95 transition-all group overflow-hidden shrink-0"
+          >
+            <img 
+              src="https://pbs.twimg.com/profile_images/2014958165050507264/dvbOLNLL_400x400.jpg" 
+              alt="The 10K Squad OpenSea" 
+              className="w-full h-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+          </motion.a>
+
+          <div className="relative" ref={dropdownRef}>
           {isConnected ? (
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-2 bg-orange-500 text-slate-900 border-4 border-slate-900 px-6 py-2.5 rounded-2xl font-black shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] group overflow-hidden relative shrink-0">
@@ -325,6 +345,7 @@ function Navbar({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: 
             </>
           )}
         </div>
+      </div>
       </div>
     </nav>
   );
@@ -1020,26 +1041,6 @@ export default function App() {
             <main className="relative flex-1 flex flex-col items-center justify-center py-20 overflow-hidden w-full">
               <SwapPage />
             </main>
-
-            {/* Floating OpenSea Link in the Bottom Right */}
-            <motion.a
-              href="https://opensea.io/collection/the-10k-squad-350905768"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => playSound('click')}
-              whileHover={{ scale: 1.1, rotate: 3 }}
-              whileTap={{ scale: 0.9 }}
-              title="View The 10K Squad Collection on OpenSea"
-              aria-label="View The 10K Squad Collection on OpenSea"
-              className="fixed bottom-6 right-6 z-50 flex items-center justify-center bg-slate-900 border-4 border-slate-900 w-14 h-14 rounded-2xl shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] active:scale-95 transition-all group overflow-hidden"
-            >
-              <img 
-                src="https://pbs.twimg.com/profile_images/2014958165050507264/dvbOLNLL_400x400.jpg" 
-                alt="The 10K Squad OpenSea" 
-                className="w-full h-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-            </motion.a>
           </motion.div>
         )}
       </AnimatePresence>
